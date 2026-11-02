@@ -9,43 +9,36 @@ private:
     set<int> finalStates;
     set<char> alphabet;
     map<pair<int, char>, int> transition;
-    map<pair<int, int>, bool> marked;
+    map<pair<int, int>, bool> equivalent;
 
 public:
-    void readDate()
+    void readData()
     {
-        cin >> initial;
-        int szStates, szFinal, szAlpha;
-        cin >> szStates >> szAlpha >> szFinal;
-        for (int i = 0; i < szStates; i++)
+        int numStates, numTransitions;
+        cin >> numStates >> numTransitions;
+
+        for (int i = 0; i < numStates; i++)
+            states.insert(i);
+
+        initial = 0;
+
+        for (int t = 0; t < numTransitions; t++)
         {
-            int x;
-            cin >> x;
-            states.insert(x);
+            int fromState, toState;
+            char symbol;
+            cin >> fromState >> toState >> symbol;
+
+            alphabet.insert(symbol);
+            transition[{fromState, symbol}] = toState;
         }
 
-        for (int i = 0; i < szAlpha; i++)
+        int numFinal;
+        cin >> numFinal;
+        for (int i = 0; i < numFinal; i++)
         {
-            char x;
-            cin >> x;
-            alphabet.insert(x);
-        }
-        for (int i = 0; i < szFinal; i++)
-        {
-            int x;
-            cin >> x;
-            finalStates.insert(x);
-        }
-
-        for (auto st : states)
-        {
-            for (char alph : alphabet)
-            {
-                cout << "State" << st << " and alphabet " << alph << "  next state -> ";
-                int x;
-                cin >> x;
-                transition[{st, alph}] = x;
-            }
+            int finalState;
+            cin >> finalState;
+            finalStates.insert(finalState);
         }
     }
 
@@ -73,6 +66,14 @@ public:
                 return false;
             }
         }
+
+        for (int st : states)
+            for (char symbol : alphabet)
+                if (transition.count({st, symbol}) == 0)
+                {
+                    cerr << "Error: state " << st << " has no transition on '" << symbol << "'\n";
+                    return false;
+                }
 
         return true;
     }
@@ -128,7 +129,7 @@ public:
 
     void initializeDistinguishabilityTable()
     {
-        marked.clear();
+        equivalent.clear();
         vector<int> stateVec(states.begin(), states.end());
 
         for (size_t i = 0; i < stateVec.size(); ++i)
@@ -146,11 +147,11 @@ public:
 
                 if (pIsFinal != qIsFinal)
                 {
-                    marked[{u, v}] = true;
+                    equivalent[{u, v}] = false;
                 }
                 else
                 {
-                    marked[{u, v}] = false;
+                    equivalent[{u, v}] = true;
                 }
             }
         }
@@ -169,7 +170,7 @@ public:
                 int u = min(stateVec[i], stateVec[j]);
                 int v = max(stateVec[i], stateVec[j]);
 
-                cout << (marked[{u, v}] ? " X " : " - ") << " ";
+                cout << (equivalent[{u, v}] ? " ✓ " : " X ") << " ";
             }
             cout << "\n";
         }
@@ -183,9 +184,73 @@ public:
         cout << "\n\n";
     }
 
-    map<pair<int, int>, bool>& getMarkedTable()
+    void propagateDistinguishability() {
+        const int numStates = states.size();
+        const int numSymbols = alphabet.size();
+
+        vector<int> nameOfIndex(states.begin(), states.end());
+        vector<char> symbolOfIndex(alphabet.begin(), alphabet.end());
+
+        map<int, int> indexOfName;
+        for (int state = 0; state < numStates; state++)
+            indexOfName[nameOfIndex[state]] = state;
+
+        vector<vector<int> > nextState(numStates, vector<int>(numSymbols));
+        for (int state = 0; state < numStates; state++)
+            for (int symbol = 0; symbol < numSymbols; symbol++)
+                nextState[state][symbol] =
+                        indexOfName.at(transition.at({nameOfIndex[state], symbolOfIndex[symbol]}));
+
+        vector<vector<bool> > isEquivalent(numStates, vector<bool>(numStates, true));
+        for (int first = 0; first < numStates; first++)
+            for (int second = first + 1; second < numStates; second++)
+                isEquivalent[first][second] =
+                        equivalent.at({nameOfIndex[first], nameOfIndex[second]});
+
+        vector<vector<vector<pair<int, int>>>> pairsThatLeadTo(
+            numStates, vector<vector<pair<int, int> > >(numStates));
+
+        for (int first = 0; first < numStates; first++)
+            for (int second = first + 1; second < numStates; second++)
+                for (int symbol = 0; symbol < numSymbols; symbol++) {
+                    int targetOfFirst = nextState[first][symbol];
+                    int targetOfSecond = nextState[second][symbol];
+
+                    if (targetOfFirst == targetOfSecond)
+                        continue;
+                    if (targetOfFirst > targetOfSecond)
+                        swap(targetOfFirst, targetOfSecond);
+
+                    pairsThatLeadTo[targetOfFirst][targetOfSecond].push_back({first, second});
+                }
+
+        queue<pair<int, int> > newlyDistinguished;
+        for (int first = 0; first < numStates; first++)
+            for (int second = first + 1; second < numStates; second++)
+                if (!isEquivalent[first][second])
+                    newlyDistinguished.push({first, second});
+
+        while (!newlyDistinguished.empty()) {
+            auto [target1, target2] = newlyDistinguished.front();
+            newlyDistinguished.pop();
+
+            for (auto [first, second]: pairsThatLeadTo[target1][target2]) {
+                if (!isEquivalent[first][second])
+                    continue;
+
+                isEquivalent[first][second] = false;
+                newlyDistinguished.push({first, second});
+            }
+        }
+
+        for (int first = 0; first < numStates; first++)
+            for (int second = first + 1; second < numStates; second++)
+                equivalent[{nameOfIndex[first], nameOfIndex[second]}] = isEquivalent[first][second];
+    }
+
+    map<pair<int, int>, bool>& getEquivalentTable()
     {
-        return marked;
+        return equivalent;
     }
 };
 
