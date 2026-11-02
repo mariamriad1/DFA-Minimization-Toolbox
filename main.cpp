@@ -150,7 +150,7 @@ public:
 
             for (int column = 0; column < row; column++)
             {
-                cout << (equivalent[column][row] ? " ✓ " : " X ") << " ";
+                cout << (equivalent[column][row] ? " - " : " X ") << " ";
             }
 
             cout << "\n";
@@ -209,8 +209,10 @@ public:
 
         while (!newlyDistinguished.empty())
         {
-            auto [target1, target2] = newlyDistinguished.front();
+            pair<int, int> currentPair = newlyDistinguished.front();
             newlyDistinguished.pop();
+            int target1 = currentPair.first;
+            int target2 = currentPair.second;
 
             for (auto [first, second] : pairsThatLeadTo[target1][target2])
             {
@@ -221,6 +223,131 @@ public:
                 newlyDistinguished.push({first, second});
             }
         }
+    }
+
+    
+    vector<pair<int, int>> findEquivalentPairs() const
+    {
+        vector<pair<int, int>> pairs;
+
+        for (int first = 0; first < numStates; first++)
+        {
+            for (int second = first + 1; second < numStates; second++)
+            {
+                if (equivalent[first][second])
+                {
+                    pairs.push_back({first, second});
+                }
+            }
+        }
+
+        return pairs;
+    }
+
+    vector<vector<int>> buildEquivalentGroups() const
+    {
+        vector<vector<int>> groups;
+
+        vector<bool> assigned(numStates, false);
+
+        for (int state = 0; state < numStates; state++)
+        {
+            if (assigned[state])
+                continue;
+
+            vector<int> group;
+
+            group.push_back(state);
+            assigned[state] = true;
+
+            for (int other = state + 1; other < numStates; other++)
+            {
+                if (equivalent[state][other])
+                {
+                    group.push_back(other);
+                    assigned[other] = true;
+                }
+            }
+
+            groups.push_back(group);
+        }
+
+        return groups;
+    }
+
+    int findGroupOfState(
+        int state,
+        const vector<vector<int>>& groups
+    ) const
+    {
+        for (int i = 0; i < groups.size(); i++)
+        {
+            for (int j = 0; j < groups[i].size(); j++)
+            {
+                if (groups[i][j] == state)
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    vector<vector<int>> buildMinimizedTransitions(
+        const vector<vector<int>>& groups
+    ) const
+    {
+        vector<vector<int>> minimizedTransitions(
+            groups.size(),
+            vector<int>(numSymbols, -1)
+        );
+
+        for (int i = 0; i < groups.size(); i++)
+        {
+            int representativeState = groups[i][0];
+
+            for (int symbol = 0; symbol < numSymbols; symbol++)
+            {
+                int destinationState =
+                    nextState[representativeState][symbol];
+
+                int destinationGroup =
+                    findGroupOfState(destinationState, groups);
+
+                minimizedTransitions[i][symbol] = destinationGroup;
+            }
+        }
+
+        return minimizedTransitions;
+    }
+
+    vector<bool> buildMinimizedFinalStates(
+        const vector<vector<int>>& groups
+    ) const
+    {
+        vector<bool> minimizedFinalStates(groups.size(), false);
+
+        for (int i = 0; i < groups.size(); i++)
+        {
+            for (int j = 0; j < groups[i].size(); j++)
+            {
+                int state = groups[i][j];
+
+                if (isFinal[state])
+                {
+                    minimizedFinalStates[i] = true;
+                    break;
+                }
+            }
+        }
+
+        return minimizedFinalStates;
+    }
+
+    const vector<char>& getSymbols() const
+    {
+        return symbolOfIndex;
     }
 
     const vector<vector<bool>>& getEquivalentTable() const
