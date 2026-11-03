@@ -225,7 +225,6 @@ public:
         }
     }
 
-    
     vector<pair<int, int>> findEquivalentPairs() const
     {
         vector<pair<int, int>> pairs;
@@ -373,5 +372,163 @@ int main()
 
     dfa.printTable("Final Distinguishability Table");
 
+    vector<pair<int, int>> equivalentPairs = dfa.findEquivalentPairs();
+    cout << "Equivalent State Pairs:\n";
+
+    if (equivalentPairs.empty()) cout << "None\n";
+    else
+    {
+        for (int i = 0; i < (int)equivalentPairs.size(); i++)
+        {
+            if (i > 0) cout << ", ";
+
+            cout << "(" << equivalentPairs[i].first
+                 << ", " << equivalentPairs[i].second << ")";
+        }
+        cout << "\n";
+    }
+
+    vector<vector<int>> groups = dfa.buildEquivalentGroups();
+    cout << "\nEquivalence Classes:\n";
+
+    for (int group = 0; group < (int)groups.size(); group++)
+    {
+        cout << "M" << group << " = {";
+
+        for (int i = 0; i < (int)groups[group].size(); i++)
+        {
+            if (i > 0)
+                cout << ", ";
+
+            cout << groups[group][i];
+        }
+
+        cout << "}\n";
+    }
+
+    vector<vector<int>> minimizedTransitions =
+        dfa.buildMinimizedTransitions(groups);
+    vector<bool> minimizedFinalStates =
+        dfa.buildMinimizedFinalStates(groups);
+    int initialGroup = dfa.findGroupOfState(0, groups);
+
+    cout << "\nMinimized DFA:\n";
+    cout << "Initial State: M" << initialGroup << "\n";
+    cout << "Final States:";
+
+    bool hasFinalState = false;
+    for (int group = 0; group < (int)minimizedFinalStates.size(); group++)
+    {
+        if (minimizedFinalStates[group])
+        {
+            cout << " M" << group;
+            hasFinalState = true;
+        }
+    }
+
+    if (!hasFinalState) cout << " None";
+
+    cout << "\n\nState    ";
+    const vector<char>& symbols = dfa.getSymbols();
+
+    for (int symbol = 0; symbol < (int)symbols.size(); symbol++)
+    {
+        cout << symbols[symbol] << "    ";
+    }
+
+    cout << "\n";
+
+    for (int group = 0; group < (int)groups.size(); group++)
+    {
+        cout << "M" << group << "       ";
+
+        for (int symbol = 0; symbol < (int)symbols.size(); symbol++)
+        {
+            cout << "M" << minimizedTransitions[group][symbol] << "   ";
+        }
+
+        cout << "\n";
+    }
+
     return 0;
 }
+
+/*
+Lecture test cases. Run one input at a time.
+
+Test 1: Six-state a/b DFA
+6 12
+0 1 a
+0 2 b
+1 4 a
+1 1 b
+2 4 a
+2 3 b
+3 4 a
+3 3 b
+4 4 a
+4 5 b
+5 5 a
+5 5 b
+2
+4 5
+Expected groups: {0}, {1,2,3}, {4,5}
+
+Test 2: Four-state a/b DFA
+4 8
+0 1 a
+0 2 b
+1 3 a
+1 1 b
+2 3 a
+2 2 b
+3 3 a
+3 3 b
+1
+3
+Expected groups: {0}, {1,2}, {3}
+
+Test 3: Five-state a/b DFA
+5 10
+0 2 a
+0 1 b
+1 3 a
+1 1 b
+2 3 a
+2 2 b
+3 3 a
+3 4 b
+4 4 a
+4 4 b
+1
+4
+Expected groups: {0}, {1,2}, {3}, {4}
+
+Test 4: Letter/Digit DFA; board states 1-4 are mapped to 0-3
+4 8
+0 1 L
+0 3 D
+1 2 L
+1 3 D
+2 2 L
+2 3 D
+3 2 L
+3 3 D
+3
+1 2 3
+Expected groups: {0}, {1,2,3}
+
+Test 5: a/b DFA with explicit dead state E; E is state 3
+4 8
+0 1 a
+0 2 b
+1 3 a
+1 2 b
+2 3 a
+2 2 b
+3 3 a
+3 3 b
+3
+0 1 2
+Expected groups: {0}, {1,2}, {3}
+*/
